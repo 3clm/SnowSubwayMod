@@ -29,7 +29,7 @@ schemes:
       config: Release
 targets:
   libsnow:
-    type: dynamicLibrary
+    type: library.dynamic
     platform: iOS
     sources:
       - path: src
@@ -44,8 +44,7 @@ targets:
     settings:
       base:
         PRODUCT_NAME: libsnow
-        EXECUTABLE_PREFIX: lib
-        MACH_O_TYPE: mh_dylib
+        EXECUTABLE_PREFIX: ''
         PRODUCT_BUNDLE_IDENTIFIER: com.snow.libsnow
         DYLIB_COMPATIBILITY_VERSION: 1.0.0
         DYLIB_CURRENT_VERSION: 1.0.0
