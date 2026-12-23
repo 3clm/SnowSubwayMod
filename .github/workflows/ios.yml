@@ -66,12 +66,23 @@ jobs:
       - name: verify macho injector
         run: python3 scripts/build_ipa.py --selftest
 
+      - name: cache base IPA
+        uses: actions/cache@v4
+        with:
+          path: input/SubwaySurfers.ipa
+          key: base-ipa-${{ inputs.ipa_source }}-${{ inputs.ipa_url }}-${{ inputs.release_tag }}-${{ inputs.ipa_path }}
+
       - name: acquire base IPA
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           mkdir -p input
+          if [ -s input/SubwaySurfers.ipa ] && [ "${{ inputs.ipa_source }}" = "url" ]; then
+            echo "using cached base IPA"
+            ls -lh input/SubwaySurfers.ipa
+            exit 0
+          fi
           case "${{ inputs.ipa_source }}" in
             repository)
               cp "${{ inputs.ipa_path }}" input/SubwaySurfers.ipa
