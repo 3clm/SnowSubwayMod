@@ -32,6 +32,9 @@ typedef struct {
 
 #define SNOW_MAX_SAVED 256
 
+/* Boxed IL2CPP value types carry the Il2CppObject header (klass, monitor). */
+#define SNOW_UNBOX(p) ((void *)((uint8_t *)(p) + 2 * sizeof(void *)))
+
 typedef struct {
     MethodInfo *method;
     Il2CppMethodPointer orig;
@@ -463,7 +466,7 @@ void snow_hooks_apply_colors(void)
     MethodInfo *find_all = snow_il2cpp_find_method("UnityEngine.Resources", NULL,
                                                    "FindObjectsOfTypeAll", 1);
     MethodInfo *get_color = snow_il2cpp_find_method("UnityEngine.Material", NULL,
-                                                    "get_color", 1);
+                                                    "get_color", 0);
     MethodInfo *set_color = snow_il2cpp_find_method("UnityEngine.Material", NULL,
                                                     "SetColor", 2);
     if (!prop_to_id || !find_all || !get_color || !set_color) return;
@@ -471,7 +474,7 @@ void snow_hooks_apply_colors(void)
     Il2CppString *prop = snow_il2cpp_string("_Color");
     Il2CppObject *id_obj = snow_api.runtime_invoke(prop_to_id, NULL, (void *[]){ &prop }, NULL);
     if (!id_obj) return;
-    int32_t color_id = *(int32_t *)id_obj;
+    int32_t color_id = *(int32_t *)SNOW_UNBOX(id_obj);
 
     const Il2CppClass *mat_class = NULL;
     class_find_ctx cf = { "UnityEngine", "Material", &mat_class };
@@ -488,9 +491,9 @@ void snow_hooks_apply_colors(void)
     for (il2cpp_array_size_t i = 0; i < len; i++) {
         Il2CppObject *mat = (Il2CppObject *)snow_api.array_get_element(arr, i);
         if (!mat) continue;
-        snow_color *cur = (snow_color *)snow_api.runtime_invoke(get_color, mat,
-                                                                (void *[]){ &color_id }, NULL);
-        if (!cur) continue;
+        Il2CppObject *boxed = snow_api.runtime_invoke(get_color, mat, NULL, NULL);
+        if (!boxed) continue;
+        snow_color *cur = (snow_color *)SNOW_UNBOX(boxed);
         float h, s, v;
         rgb_to_hsv(cur->r, cur->g, cur->b, &h, &s, &v);
         snow_color shifted = hsv_to_rgb(h + g_snow.hue_shift,
