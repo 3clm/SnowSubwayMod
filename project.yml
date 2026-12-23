@@ -18,6 +18,15 @@ settings:
     CODE_SIGNING_REQUIRED: NO
     CODE_SIGN_IDENTITY: ''
     SKIP_INSTALL: YES
+schemes:
+  libsnow:
+    build:
+      targets:
+        libsnow: all
+    run:
+      config: Release
+    archive:
+      config: Release
 targets:
   libsnow:
     type: dynamicLibrary

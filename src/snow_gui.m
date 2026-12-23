@@ -3,6 +3,7 @@
 #import "snow_packs.h"
 
 #import <UIKit/UIKit.h>
+#import <objc/runtime.h>
 #include <strings.h>
 
 @interface SnowAction : NSObject
