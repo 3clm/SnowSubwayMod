@@ -39,13 +39,23 @@ on:
         description: Apple team id for entitlements (Sideloadly replaces it)
         required: false
         default: TEAMID12345
+      runner:
+        description: macOS runner image
+        required: false
+        default: macos-latest
+        type: choice
+        options:
+          - macos-latest
+          - macos-15
+          - macos-14
+          - macos-13
 
 permissions:
   contents: read
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: ${{ inputs.runner }}
     steps:
       - name: checkout
         uses: actions/checkout@v4
