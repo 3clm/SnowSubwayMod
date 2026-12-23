@@ -1,0 +1,9 @@
+build/
+input/*.ipa
+libsnow.dylib
+SnowSubwayMod.ipa
+src/snow_symbols.h
+__pycache__/
+*.pyc
+SnowSubwayMod.xcodeproj/
+.DS_Store

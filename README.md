@@ -1,0 +1,99 @@
+# snow · subway surfers mod menu
+
+`developed by snow` — injected IL2CPP tweak + floating UIKit GUI for Subway Surfers (iOS arm64, Unity IL2CPP).
+
+## features
+
+- **player**: infinite jump, noclip, invincible, force magnet, force jetpack, super sneakers, 2x score, "jump now"
+- **economy**: unlock all characters / boards / power-ups, max coins & score, custom coin target, "apply unlock all now"
+- **time**: 0.05x–5.0x scale slider + 0.25x / 0.5x / 1x / 2x / 4x quick buttons
+- **mod packs**: snow classic, god mode, hyper rush, zen slowmo, neon night, chaos 3000 + save/delete custom packs
+- **colors**: 6 presets, hue / saturation / screen tint sliders, optional Unity material recolor
+- **gui**: draggable glass panel, minimize to a "snow" bubble, settings persist in `NSUserDefaults`
+
+## layout
+
+```
+SnowSubwayMod/
+├── Makefile                 # clang/xcodegen dylib + IPA build
+├── project.yml              # XcodeGen spec for libsnow.dylib
+├── .github/workflows/ios.yml # macOS runner build -> unsigned IPA artifact
+├── control                  # Theos package metadata
+├── SnowSubwayMod.plist      # entitlements template (edit TEAMID / bundle id)
+├── src/
+│   ├── snow_il2cpp.h/.c     # IL2CPP ABI + Mach-O nlist symbol resolution + MethodInfo hooking
+│   ├── snow_hooks.h/.c      # toggle-driven method patches, reflection unlocks, time/color hooks
+│   ├── snow_packs.h/.m      # built-in + custom JSON/plist mod packs
+│   ├── snow_gui.h/.m        # UIKit floating menu "developed by snow"
+│   └── snow_tweak.m         # constructor, UIApplication delegate hook, boot timer, CADisplayLink
+├── scripts/
+│   ├── macho.py             # Mach-O 64-bit parser / LC_LOAD_DYLIB injector
+│   ├── dump_il2cpp.py       # version-specific il2cpp symbol offsets -> src/snow_symbols.h
+│   └── build_ipa.py         # compile, inject, sign, zip IPA (+ --selftest)
+└── packs/snow_packs.json    # default pack definitions copied into the app bundle
+```
+
+## build (macOS + Xcode command line tools)
+
+```bash
+cd SnowSubwayMod
+python3 scripts/build_ipa.py --selftest          # verify injector (works on any OS)
+python3 scripts/dump_il2cpp.py --ipa SubwaySurfers.ipa   # pin exact IL2CPP offsets
+```
+
+Sideloadly (unsigned, défaut) :
+
+```bash
+make xcode
+make ipa IPA=SubwaySurfers.ipa MODE=unsigned OUTPUT=SnowSubwayMod.ipa
+# ou : python3 scripts/build_ipa.py --ipa SubwaySurfers.ipa \
+#        --dylib build/Build/Products/Release-iphoneos/libsnow.dylib --mode unsigned
+```
+
+`make xcode` fait `xcodegen generate` puis `xcodebuild -project SnowSubwayMod.xcodeproj -scheme libsnow -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build`. L'ipa est un `Payload/` zippé sans signature Apple : Sideloadly re-signe l'app + `Frameworks/libsnow.dylib` avec ton Apple ID à l'installation.
+
+TrollStore / rootless jailbreak:
+
+```bash
+make ipa IPA=SubwaySurfers.ipa MODE=trollstore OUTPUT=SnowSubwayMod.ipa
+```
+
+Sideload avec certif dev exporté (.p12 + .mobileprovision):
+
+```bash
+make ipa IPA=SubwaySurfers.ipa MODE=codesign \
+  IDENTITY="Apple Development: snow (TEAMID12345)" OUTPUT=SnowSubwayMod.ipa
+```
+
+## github actions (build without macOS locally)
+
+Push the project to a GitHub repo, then run `build snow ios ipa` (`.github/workflows/ios.yml`) manually. Sur `macos-latest` :
+1. `brew install xcodegen ldid`
+2. récupération de l'IPA de base (`ipa_source`)
+3. `dump_il2cpp.py` → `src/snow_symbols.h`
+4. `xcodegen generate` (depuis `project.yml`)
+5. `xcodebuild ... CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build`
+6. injection `LC_LOAD_DYLIB` + `Payload/` zippé → `SnowSubwayMod.ipa` (artifact `actions/upload-artifact@v4`)
+
+Base IPA sources (`ipa_source`) : `release` (asset `*.ipa` d'une release, défaut), `repository` (`ipa_path`), `url` (`ipa_url`).
+
+`sign_mode` : `unsigned` (défaut, Sideloadly signe à l'install), `sideloadly` ou `ldid` (pseudo-signature `ldid -S` avant Sideloadly, entitlements générés par `prepare_entitlements.py`).
+
+Déclencher et rapatrier l'IPA depuis Windows avec un PAT (`actions:write` + `actions:read`) :
+
+```bash
+python3 scripts/dispatch_workflow.py --repo OWNER/NAME --token ghp_... \
+  --input ipa_source=release --input sign_mode=unsigned \
+  --input bundle_id=com.kiloo.subwaysurf --input team_id=TEAMID12345 \
+  --wait --output SnowSubwayMod.ipa
+```
+
+`--selftest` sur `build_ipa.py` et `dispatch_workflow.py` valide l'injecteur Mach-O et la chaîne dispatch/poll/download contre une API GitHub simulée en local.
+
+## runtime notes
+
+- Hooks patch IL2CPP `MethodInfo.methodPointer` in writable runtime memory and toggle back to the original pointer when a switch is off — no `__TEXT` code page modification, so the app's code signature stays valid on jailed iOS.
+- Symbols are resolved from the Mach-O `nlist` symbol table (including non-exported local symbols), then `dlsym`, then pinned offsets from `src/snow_symbols.h` generated by `dump_il2cpp.py`.
+- Method/class/field lookup is by name at runtime; `dump_il2cpp.py` pins exact addresses for a specific build if the symbol table is stripped.
+- All Unity API calls execute on the main thread (hook context or `CADisplayLink` on `NSRunLoop.mainRunLoop`).
+- For a stripped/encrypted binary, obtain a decrypted copy with `frida-ios-dump` or `bagbak` on a jailbroken device, then run `dump_il2cpp.py --binary ... --metadata ...`.

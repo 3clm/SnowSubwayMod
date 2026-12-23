@@ -1,0 +1,8 @@
+Package: com.snow.subwaysurfersmod
+Name: Snow Subway Mod
+Version: 1.0.0
+Architecture: iphoneos-arm
+Maintainer: snow
+Author: snow
+Description: Developed by snow. IL2CPP mod menu for Subway Surfers: infinite jump, noclip, time control, unlock all, mod packs and game color control.
+Section: Games

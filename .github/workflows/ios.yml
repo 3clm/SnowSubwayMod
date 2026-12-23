@@ -1,0 +1,132 @@
+name: build snow ios ipa
+
+on:
+  workflow_dispatch:
+    inputs:
+      ipa_source:
+        description: where to get the base Subway Surfers IPA
+        required: true
+        default: release
+        type: choice
+        options:
+          - release
+          - repository
+          - url
+      ipa_path:
+        description: repo-relative path when ipa_source=repository
+        required: false
+        default: input/SubwaySurfers.ipa
+      ipa_url:
+        description: direct download URL when ipa_source=url
+        required: false
+      release_tag:
+        description: release tag when ipa_source=release (latest if empty)
+        required: false
+      sign_mode:
+        description: unsigned = Sideloadly signs on install; sideloadly = ldid -S first
+        required: true
+        default: unsigned
+        type: choice
+        options:
+          - unsigned
+          - sideloadly
+          - ldid
+      bundle_id:
+        description: bundle id of the base app
+        required: false
+        default: com.kiloo.subwaysurf
+      team_id:
+        description: Apple team id for entitlements (Sideloadly replaces it)
+        required: false
+        default: TEAMID12345
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - name: checkout
+        uses: actions/checkout@v4
+
+      - name: install xcodegen and ldid
+        run: brew install xcodegen ldid
+
+      - name: verify macho injector
+        run: python3 scripts/build_ipa.py --selftest
+
+      - name: acquire base IPA
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p input
+          case "${{ inputs.ipa_source }}" in
+            repository)
+              cp "${{ inputs.ipa_path }}" input/SubwaySurfers.ipa
+              ;;
+            url)
+              curl -fL --retry 3 "${{ inputs.ipa_url }}" -o input/SubwaySurfers.ipa
+              ;;
+            release)
+              if [ -n "${{ inputs.release_tag }}" ]; then
+                gh release download "${{ inputs.release_tag }}" --pattern '*.ipa' --dir input --clobber
+              else
+                gh release download --pattern '*.ipa' --dir input --clobber
+              fi
+              mv input/*.ipa input/SubwaySurfers.ipa
+              ;;
+            *)
+              echo "unknown ipa_source" >&2
+              exit 1
+              ;;
+          esac
+          ls -lh input/SubwaySurfers.ipa
+
+      - name: dump il2cpp symbols
+        run: |
+          python3 scripts/dump_il2cpp.py \
+            --ipa input/SubwaySurfers.ipa \
+            --out src/snow_symbols.h
+
+      - name: xcodegen generate
+        run: xcodegen generate
+
+      - name: build libsnow.dylib (unsigned)
+        run: |
+          xcodebuild \
+            -project SnowSubwayMod.xcodeproj \
+            -scheme libsnow \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: generate entitlements
+        if: inputs.sign_mode != 'unsigned'
+        run: |
+          python3 scripts/prepare_entitlements.py \
+            --mode "${{ inputs.sign_mode }}" \
+            --bundle-id "${{ inputs.bundle_id }}" \
+            --team-id "${{ inputs.team_id }}" \
+            --output SnowSubwayMod.plist
+
+      - name: inject into Payload and zip IPA
+        run: |
+          python3 scripts/build_ipa.py \
+            --ipa input/SubwaySurfers.ipa \
+            --dylib build/Build/Products/Release-iphoneos/libsnow.dylib \
+            --mode "${{ inputs.sign_mode }}" \
+            --entitlements SnowSubwayMod.plist \
+            --output SnowSubwayMod.ipa
+
+      - name: upload SnowSubwayMod.ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: SnowSubwayMod
+          path: SnowSubwayMod.ipa
+          if-no-files-found: error
