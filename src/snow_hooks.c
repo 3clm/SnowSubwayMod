@@ -405,16 +405,13 @@ static void sync_patches(void)
     }
 }
 
-static bool capture_player_instance(Il2CppObject *obj, const Il2CppClass *klass, void *ctx)
+static void capture_player_instance(Il2CppObject *obj, const Il2CppClass *klass, void *ctx)
 {
     (void)ctx;
     const char *name = snow_api.class_get_name(klass);
-    if (!name || s_player_instance) return true;
-    if (contains_ci(name, "PlayerController") || contains_ci(name, "Player")) {
+    if (!name || s_player_instance) return;
+    if (contains_ci(name, "PlayerController") || contains_ci(name, "Player"))
         s_player_instance = obj;
-        return false;
-    }
-    return true;
 }
 
 /* --------------------------------------------------------------- public */
@@ -502,18 +499,18 @@ void snow_hooks_apply_colors(void)
     }
 }
 
-static bool apply_fields_to_instance(Il2CppObject *obj, const Il2CppClass *klass, void *raw)
+static void apply_fields_to_instance(Il2CppObject *obj, const Il2CppClass *klass, void *raw)
 {
     (void)raw;
     const char *cname = snow_api.class_get_name(klass);
-    if (!cname) return true;
+    if (!cname) return;
     bool interesting = contains_ci(cname, "Character") || contains_ci(cname, "Board") ||
                        contains_ci(cname, "PowerUp") || contains_ci(cname, "Store") ||
                        contains_ci(cname, "Shop") || contains_ci(cname, "Inventory") ||
                        contains_ci(cname, "Player") || contains_ci(cname, "Progress") ||
                        contains_ci(cname, "Data") || contains_ci(cname, "Save") ||
                        contains_ci(cname, "Profile") || contains_ci(cname, "GameController");
-    if (!interesting) return true;
+    if (!interesting) return;
 
     void *iter = NULL;
     const FieldInfo *f;
@@ -551,7 +548,6 @@ static bool apply_fields_to_instance(Il2CppObject *obj, const Il2CppClass *klass
         }
         snow_api.il2cpp_free((void *)tname);
     }
-    return true;
 }
 
 void snow_hooks_apply_unlocks(void)
